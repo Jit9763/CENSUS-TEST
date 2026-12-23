@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>जनगणना 2027 (भिनाय) — प्रगणक एवं सुपरवाइजर अभ्यास टेस्ट</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #1e3a8a;
+      --primary-light: #dbeafe;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --bad: #b91c1c;
+      --bad-bg: #fee2e2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Nirmala UI', 'Noto Sans Devanagari', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 16px;
+      text-align: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    .header h1 { margin: 0; font-size: 1.15rem; }
+    .header p { margin: 3px 0 0; font-size: 0.85rem; opacity: 0.9; }
+    .container {
+      max-width: 780px;
+      margin: 18px auto;
+      padding: 0 12px 32px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+      margin-bottom: 14px;
+    }
+    .hidden { display: none !important; }
+    label { display: block; font-weight: 700; margin-bottom: 5px; font-size: 0.92rem; }
+    input[type="text"], input[type="tel"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: 1rem;
+      margin-bottom: 12px;
+      font-family: inherit;
+    }
+    input:focus { outline: none; border-color: var(--primary); }
+    .btn {
+      display: inline-block;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 11px 18px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: center;
+    }
+    .btn:hover { opacity: 0.94; }
+    .btn-secondary { background: #475569; }
+    .btn-success { background: var(--ok); }
+    .btn-block { width: 100%; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .badge {
+      background: var(--primary-light);
+      color: var(--primary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .sync-badge {
+      font-size: 0.78rem;
+      color: var(--ok);
+      font-weight: 700;
+    }
+    .progress-wrap {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      width: 0%;
+      transition: width 0.2s;
+    }
+    .q-title { font-size: 1.04rem; font-weight: 700; margin: 10px 0 14px; }
+    .opt {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 9px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .opt:hover { background: #f8fafc; }
+    .opt.selected { border-color: var(--primary); background: var(--primary-light); font-weight: 600; }
+    .opt-letter {
+      min-width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+    .opt.selected .opt-letter { background: var(--primary); color: #fff; }
+    .nav-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .nav-row .btn { flex: 1; }
+    .q-dots {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 14px;
+      justify-content: center;
+    }
+    .dot {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .dot.answered { background: var(--primary-light); border-color: var(--primary); color: var(--primary); }
+    .dot.current { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .score-box {
+      text-align: center;
+      padding: 14px;
+      background: var(--primary-light);
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+    .score-num { font-size: 2rem; font-weight: 800; color: var(--primary); }
+    .review-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 0.92rem;
+    }
+    .review-ok { border-left: 5px solid var(--ok); background: #f0fdf4; }
+    .review-bad { border-left: 5px solid var(--bad); background: #fef2f2; }
+    .err { color: var(--bad); font-weight: 700; font-size: 0.88rem; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>भारत की जनगणना–2027 (द्वितीय चरण) — तहसील भिनाय</h1>
+    <p>PE मैनुअल आधारित प्रगणक एवं सुपरवाइजर ऑनलाइन अभ्यास टेस्ट (1000 प्रश्नों का बैंक)</p>
+  </div>
+
+  <div class="container">
+    <!-- START SCREEN -->
+    <div id="startScreen" class="card">
+      <h2 style="margin-top:0;font-size:1.1rem;">प्रशिक्षणार्थी विवरण दर्ज करें</h2>
+      <p style="font-size:0.88rem;color:var(--muted);margin-top:-4px;">
+        हर बार टेस्ट खोलने पर पूरे मैनुअल पाठ्यक्रम से <strong>20 नए प्रश्न</strong> रैंडम रूप से बनेंगे। यदि टेस्ट अधूरा भी छूटता है, तो हल किए गए प्रश्नों का स्कोर स्वतः सेव होता रहेगा।
+      </p>
+      <div id="formErr" class="err hidden"></div>
+
+      <label for="hlbInput">HLB नं. / सर्कल / रिज़र्व *</label>
+      <input type="text" id="hlbInput" placeholder="उदाहरण: 117 या 60 या Reserve" maxlength="40" />
+
+      <label for="nameInput">कार्मिक का पूरा नाम *</label>
+      <input type="text" id="nameInput" placeholder="अपना पूरा नाम लिखें" maxlength="80" />
+
+      <label for="mobileInput">मोबाइल नं. (10 अंक) *</label>
+      <input type="tel" id="mobileInput" placeholder="10 अंकों का मोबाइल नंबर" maxlength="10" />
+
+      <button id="startBtn" class="btn btn-block">नया 20-प्रश्नों का टेस्ट शुरू करें</button>
+    </div>
+
+    <!-- QUIZ SCREEN -->
+    <div id="quizScreen" class="card hidden">
+      <div class="topbar">
+        <span id="userBanner"></span>
+        <span>समय: <span id="timerText">00:00</span></span>
+      </div>
+      <div class="topbar" style="font-weight:600;">
+        <span id="topicBadge" class="badge"></span>
+        <span id="syncStatus" class="sync-badge">ऑटो-सेव चालू</span>
+      </div>
+      <div class="progress-wrap"><div id="progressFill" class="progress-fill"></div></div>
+
+      <div id="qCounter" style="font-size:0.88rem;font-weight:700;color:var(--muted);"></div>
+      <div id="qText" class="q-title"></div>
+      <div id="optionsWrap"></div>
+
+      <div class="nav-row">
+        <button id="prevBtn" class="btn btn-secondary">पिछला</button>
+        <button id="nextBtn" class="btn">अगला</button>
+        <button id="submitBtn" class="btn btn-success">टेस्ट सबमिट करें</button>
+      </div>
+
+      <div id="qDots" class="q-dots"></div>
+    </div>
+
+    <!-- RESULT SCREEN -->
+    <div id="resultScreen" class="card hidden">
+      <div class="score-box">
+        <div style="font-weight:700;">आपका अंतिम स्कोर</div>
+        <div id="finalScore" class="score-num">0 / 20</div>
+        <div id="finalMeta" style="font-size:0.9rem;margin-top:4px;"></div>
+      </div>
+      <button id="newTestBtn" class="btn btn-block" style="margin-bottom:14px;">नया टेस्ट दें (नए 20 प्रश्न)</button>
+      <h3 style="margin:8px 0;">प्रश्नों की समीक्षा (उत्तर कुंजी सहित)</h3>
+      <div id="reviewWrap"></div>
+    </div>
+  </div>
+
+  <script src="questions_1000.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
