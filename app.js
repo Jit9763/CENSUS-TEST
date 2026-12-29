@@ -112,15 +112,21 @@ function pickStratified20Questions() {
     }
   }
 
-  // Fill any remaining slots up to 20 from modePool
-  const need = APP_CONFIG.QUESTIONS_PER_TEST - picked.length;
-  const remainingPool = shuffle(modePool.filter((q) => !pickedIds.has(q.id) && !recent.has(q.id)));
-  const fallbackPool = shuffle(modePool.filter((q) => !pickedIds.has(q.id)));
-  const fillSource = remainingPool.length >= need ? remainingPool : fallbackPool;
-  for (const q of fillSource) {
-    if (picked.length >= APP_CONFIG.QUESTIONS_PER_TEST) break;
-    picked.push(q);
-    pickedIds.add(q.id);
+  // Fill remaining slots round-robin across distinct chapters so every chapter is evenly balanced
+  const shufTopics = shuffle(topics);
+  let tIdx = 0;
+  let guard = 0;
+  while (picked.length < APP_CONFIG.QUESTIONS_PER_TEST && guard < 200) {
+    guard++;
+    const t = shufTopics[tIdx % shufTopics.length];
+    tIdx++;
+    const unseen = shuffle(byTopic[t].filter((q) => !pickedIds.has(q.id) && !recent.has(q.id)));
+    const fallback = shuffle(byTopic[t].filter((q) => !pickedIds.has(q.id)));
+    const cand = unseen[0] || fallback[0];
+    if (cand) {
+      picked.push(cand);
+      pickedIds.add(cand.id);
+    }
   }
 
   saveRecentIds([...pickedIds]);
