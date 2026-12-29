@@ -177,22 +177,30 @@ function removePendingPayload(attemptId) {
 
 function postWithRetry(url, payload, attempt = 0, onDone = null) {
   const body = JSON.stringify(payload);
+  // Use simple CORS request (text/plain) so Google Apps Script returns readable JSON {ok: true}
   fetch(url, {
     method: "POST",
-    mode: "no-cors",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body,
     keepalive: true
   })
-    .then(() => {
+    .then(async (res) => {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      try {
+        const j = await res.json();
+        if (j && j.ok === false) throw new Error(j.error || "Sheet error");
+      } catch (e) {
+        if (e.message && e.message.startsWith("Sheet")) throw e;
+      }
       removePendingPayload(payload.attemptId);
       if (onDone) onDone(true);
     })
     .catch(() => {
       savePendingPayload(payload);
-      const delays = [2000, 5000, 10000];
+      // Fast retries (3s, 8s, 20s) + long-tail retries (1m, 3m, 5m, 10m, 15m, 20m, 30m)
+      const delays = [3000, 8000, 20000, 60000, 180000, 300000, 600000, 900000, 1200000, 1800000];
       if (attempt < delays.length) {
-        const waitMs = delays[attempt] + Math.floor(Math.random() * 1000);
+        const waitMs = delays[attempt] + Math.floor(Math.random() * 2000);
         setTimeout(() => postWithRetry(url, payload, attempt + 1, onDone), waitMs);
       } else if (onDone) {
         onDone(false);
@@ -206,10 +214,19 @@ function flushPendingQueue() {
   try {
     const q = JSON.parse(localStorage.getItem(APP_CONFIG.PENDING_QUEUE_KEY) || "[]");
     q.forEach((p, idx) => {
-      setTimeout(() => postWithRetry(url, p, 0), idx * 700);
+      setTimeout(() => postWithRetry(url, p, 0, (ok) => {
+        if (ok && p.attemptId === state.attemptId && el("resultSyncStatus")) {
+          el("resultSyncStatus").textContent = "✓ आपका स्कोर Google Sheet में सफलतापूर्वक सेव हो गया है।";
+          el("resultSyncStatus").style.color = "var(--ok)";
+          el("retrySyncBtn").classList.add("hidden");
+        }
+      }), idx * 800);
     });
   } catch {}
 }
+
+// Background safety sweep every 2 minutes so pending results reach Google Sheet within 5-30 min
+setInterval(flushPendingQueue, 120000);
 
 function sendToGoogleSheet(statusLabel, useBeacon = false, isFinal = false) {
   const url = (APP_CONFIG.SHEET_WEBHOOK_URL || "").trim();
@@ -452,6 +469,7 @@ el("copyScoreBtn").onclick = () => {
 };
 
 window.addEventListener("online", flushPendingQueue);
+window.addEventListener("focus", flushPendingQueue);
 window.addEventListener("load", flushPendingQueue);
 
 // Save partial/incomplete progress automatically if tab is closed or hidden
