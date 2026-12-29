@@ -4,7 +4,8 @@
 const APP_CONFIG = {
   SHEET_WEBHOOK_URL: "https://script.google.com/macros/s/AKfycbywSISRZyeU9v8aJHWAame4eOQOqD3Y3I3t263QBgzlS43H1G0VF9iDXTUWK7AWDpd4/exec",
   QUESTIONS_PER_TEST: 20,
-  RECENT_HISTORY_KEY: "bhinai_census_recent_qids_v1"
+  RECENT_HISTORY_KEY: "bhinai_census_recent_qids_v1",
+  PENDING_QUEUE_KEY: "bhinai_pending_sync_v1"
 };
 
 const LETTERS = ["A", "B", "C", "D"];
@@ -157,7 +158,60 @@ function computeStats() {
   return { answered, score, total: state.questions.length };
 }
 
-function sendToGoogleSheet(statusLabel, useBeacon = false) {
+function savePendingPayload(payload) {
+  try {
+    const q = JSON.parse(localStorage.getItem(APP_CONFIG.PENDING_QUEUE_KEY) || "[]");
+    const filtered = q.filter((x) => x.attemptId !== payload.attemptId);
+    filtered.push(payload);
+    localStorage.setItem(APP_CONFIG.PENDING_QUEUE_KEY, JSON.stringify(filtered.slice(-25)));
+  } catch {}
+}
+
+function removePendingPayload(attemptId) {
+  try {
+    const q = JSON.parse(localStorage.getItem(APP_CONFIG.PENDING_QUEUE_KEY) || "[]");
+    const filtered = q.filter((x) => x.attemptId !== attemptId);
+    localStorage.setItem(APP_CONFIG.PENDING_QUEUE_KEY, JSON.stringify(filtered));
+  } catch {}
+}
+
+function postWithRetry(url, payload, attempt = 0, onDone = null) {
+  const body = JSON.stringify(payload);
+  fetch(url, {
+    method: "POST",
+    mode: "no-cors",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body,
+    keepalive: true
+  })
+    .then(() => {
+      removePendingPayload(payload.attemptId);
+      if (onDone) onDone(true);
+    })
+    .catch(() => {
+      savePendingPayload(payload);
+      const delays = [2000, 5000, 10000];
+      if (attempt < delays.length) {
+        const waitMs = delays[attempt] + Math.floor(Math.random() * 1000);
+        setTimeout(() => postWithRetry(url, payload, attempt + 1, onDone), waitMs);
+      } else if (onDone) {
+        onDone(false);
+      }
+    });
+}
+
+function flushPendingQueue() {
+  const url = (APP_CONFIG.SHEET_WEBHOOK_URL || "").trim();
+  if (!url) return;
+  try {
+    const q = JSON.parse(localStorage.getItem(APP_CONFIG.PENDING_QUEUE_KEY) || "[]");
+    q.forEach((p, idx) => {
+      setTimeout(() => postWithRetry(url, p, 0), idx * 700);
+    });
+  } catch {}
+}
+
+function sendToGoogleSheet(statusLabel, useBeacon = false, isFinal = false) {
   const url = (APP_CONFIG.SHEET_WEBHOOK_URL || "").trim();
   const { answered, score, total } = computeStats();
   const elapsedSec = Math.max(1, Math.round((Date.now() - state.startTimeMs) / 1000));
@@ -187,26 +241,39 @@ function sendToGoogleSheet(statusLabel, useBeacon = false) {
     return;
   }
 
-  const body = JSON.stringify(payload);
   if (useBeacon && navigator.sendBeacon) {
-    const blob = new Blob([body], { type: "text/plain;charset=utf-8" });
+    savePendingPayload(payload);
+    const blob = new Blob([JSON.stringify(payload)], { type: "text/plain;charset=utf-8" });
     navigator.sendBeacon(url, blob);
     return;
   }
 
-  fetch(url, {
-    method: "POST",
-    mode: "no-cors",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body,
-    keepalive: true
-  })
-    .then(() => {
-      el("syncStatus").textContent = `शीट में सेव (${answered}/${total})`;
-    })
-    .catch(() => {
-      el("syncStatus").textContent = "ऑफ़लाइन बैकअप सेव";
+  // Add slight jitter on non-final writes so 80 trainees don't collide at the exact millisecond
+  const jitter = isFinal ? 0 : Math.floor(Math.random() * 1200);
+  if (isFinal && el("resultSyncStatus")) {
+    el("resultSyncStatus").textContent = "शीट में स्कोर सेव किया जा रहा है...";
+    el("resultSyncStatus").style.color = "var(--muted)";
+  }
+
+  setTimeout(() => {
+    postWithRetry(url, payload, 0, (ok) => {
+      if (ok) {
+        el("syncStatus").textContent = `शीट में सेव (${answered}/${total})`;
+        if (isFinal && el("resultSyncStatus")) {
+          el("resultSyncStatus").textContent = "✓ आपका स्कोर Google Sheet में सफलतापूर्वक सेव हो गया है।";
+          el("resultSyncStatus").style.color = "var(--ok)";
+          el("retrySyncBtn").classList.add("hidden");
+        }
+      } else {
+        el("syncStatus").textContent = "ऑफ़लाइन बैकअप सेव (पुनः प्रयास जारी)";
+        if (isFinal && el("resultSyncStatus")) {
+          el("resultSyncStatus").textContent = "⚠ सर्वर व्यस्त है — स्कोर फ़ोन में सुरक्षित है। 'पुनः सेव करें' या 'स्कोर कॉपी करें' का उपयोग करें।";
+          el("resultSyncStatus").style.color = "var(--bad)";
+          el("retrySyncBtn").classList.remove("hidden");
+        }
+      }
     });
+  }, jitter);
 }
 
 function formatTime(sec) {
@@ -232,7 +299,12 @@ function renderQuestion() {
     div.onclick = () => {
       state.answers[state.currentIdx] = idx;
       renderQuestion();
-      sendToGoogleSheet("अधूरा (In Progress)");
+      const ansCount = Object.keys(state.answers).length;
+      if (ansCount % 5 === 0) {
+        sendToGoogleSheet("अधूरा (In Progress)");
+      } else {
+        el("syncStatus").textContent = `प्रगति सुरक्षित (${ansCount}/${total})`;
+      }
     };
     wrap.appendChild(div);
   });
@@ -283,7 +355,7 @@ function submitQuiz() {
   state.submitted = true;
   if (state.timerHandle) clearInterval(state.timerHandle);
 
-  sendToGoogleSheet("पूर्ण (Submitted)");
+  sendToGoogleSheet("पूर्ण (Submitted)", false, true);
 
   const { answered, score, total } = computeStats();
   const elapsedSec = Math.max(1, Math.round((Date.now() - state.startTimeMs) / 1000));
@@ -361,6 +433,26 @@ el("changeModeBtn").onclick = () => {
   el("resultScreen").classList.add("hidden");
   el("startScreen").classList.remove("hidden");
 };
+
+el("retrySyncBtn").onclick = () => {
+  sendToGoogleSheet("पूर्ण (Submitted)", false, true);
+};
+el("copyScoreBtn").onclick = () => {
+  const { answered, score, total } = computeStats();
+  const modeLabel = (TEST_MODES[state.testMode] || TEST_MODES.overall).label;
+  const txt = `जनगणना 2027 अभ्यास टेस्ट (${modeLabel})\nनाम: ${state.user.name}\nHLB/सर्कल: ${state.user.hlb}\nमोबाइल: ${state.user.mobile}\nस्कोर: ${score}/${total} (${Math.round((score / total) * 100)}%) | हल: ${answered}/${total}`;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => {
+      el("copyScoreBtn").textContent = "✓ कॉपी हो गया";
+      setTimeout(() => (el("copyScoreBtn").textContent = "स्कोर कॉपी करें (WhatsApp)"), 2500);
+    });
+  } else {
+    prompt("नीचे से स्कोर कॉपी करें:", txt);
+  }
+};
+
+window.addEventListener("online", flushPendingQueue);
+window.addEventListener("load", flushPendingQueue);
 
 // Save partial/incomplete progress automatically if tab is closed or hidden
 window.addEventListener("beforeunload", () => {
