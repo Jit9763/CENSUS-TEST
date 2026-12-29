@@ -184,22 +184,67 @@
     .review-ok { border-left: 5px solid var(--ok); background: #f0fdf4; }
     .review-bad { border-left: 5px solid var(--bad); background: #fef2f2; }
     .err { color: var(--bad); font-weight: 700; font-size: 0.88rem; margin-bottom: 10px; }
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 520px) {
+      .mode-grid { grid-template-columns: 1fr; }
+    }
+    .mode-card {
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      background: #fff;
+      text-align: left;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .mode-card:hover { background: #f8fafc; }
+    .mode-card.active {
+      border-color: var(--primary);
+      background: var(--primary-light);
+    }
+    .mode-title { font-weight: 800; font-size: 0.96rem; color: var(--primary); margin-bottom: 3px; }
+    .mode-desc { font-size: 0.78rem; color: var(--muted); line-height: 1.35; }
   </style>
 </head>
 <body>
   <div class="header">
     <h1>भारत की जनगणना–2027 (द्वितीय चरण) — तहसील भिनाय</h1>
-    <p>PE मैनुअल आधारित प्रगणक एवं सुपरवाइजर ऑनलाइन अभ्यास टेस्ट (1000 प्रश्नों का बैंक)</p>
+    <p>PE मैनुअल एवं प्रशिक्षण समय-सारिणी आधारित अभ्यास टेस्ट (Day 1 | Day 2 | Day 3 | Overall)</p>
   </div>
 
   <div class="container">
     <!-- START SCREEN -->
     <div id="startScreen" class="card">
-      <h2 style="margin-top:0;font-size:1.1rem;">प्रशिक्षणार्थी विवरण दर्ज करें</h2>
+      <h2 style="margin-top:0;font-size:1.1rem;">प्रशिक्षणार्थी विवरण एवं टेस्ट मोड चुनें</h2>
       <p style="font-size:0.88rem;color:var(--muted);margin-top:-4px;">
-        हर बार टेस्ट खोलने पर पूरे मैनुअल पाठ्यक्रम से <strong>20 नए प्रश्न</strong> रैंडम रूप से बनेंगे। यदि टेस्ट अधूरा भी छूटता है, तो हल किए गए प्रश्नों का स्कोर स्वतः सेव होता रहेगा।
+        अपना प्रशिक्षण दिवस (Day 1, Day 2, Day 3) या संपूर्ण पाठ्यक्रम (Overall) चुनें। प्रत्येक टेस्ट में <strong>20 नए प्रश्न</strong> रैंडम रूप से बनेंगे और स्कोर स्वतः सेव होगा।
       </p>
       <div id="formErr" class="err hidden"></div>
+
+      <label>प्रशिक्षण दिवस / टेस्ट चुनें *</label>
+      <div id="modeGrid" class="mode-grid">
+        <button type="button" class="mode-card active" data-mode="day1">
+          <div class="mode-title">Day 1 (प्रथम दिवस)</div>
+          <div class="mode-desc">परिचय, अधिनियम 1948, अवधारणाएँ (सामान्य/संस्थागत/बेघर), PE ऐप अवलोकन एवं प्रश्न 1–13</div>
+        </button>
+        <button type="button" class="mode-card" data-mode="day2">
+          <div class="mode-title">Day 2 (द्वितीय दिवस)</div>
+          <div class="mode-desc">प्रश्न 14–17 (भाषा, साक्षरता, शिक्षा), प्रश्न 18–25 (आर्थिक गतिविधियाँ) व प्रश्न 26–40 (प्रवास, प्रजनन)</div>
+        </button>
+        <button type="button" class="mode-card" data-mode="day3">
+          <div class="mode-title">Day 3 (तृतीय दिवस)</div>
+          <div class="mode-desc">स्व-गणना (SE), EB ले-आउट मानचित्र, संक्षिप्त मकान सूची (AHL), बेघर गणना एवं सुपरवाइजर जाँच</div>
+        </button>
+        <button type="button" class="mode-card" data-mode="overall">
+          <div class="mode-title">Overall (संपूर्ण टेस्ट)</div>
+          <div class="mode-desc">पूरे 3-दिवसीय पाठ्यक्रम (सभी 8 विषयों / 1000 प्रश्नों) से मिश्रित 20 प्रश्न</div>
+        </button>
+      </div>
 
       <label for="hlbInput">HLB नं. / सर्कल / रिज़र्व *</label>
       <input type="text" id="hlbInput" placeholder="उदाहरण: 117 या 60 या Reserve" maxlength="40" />
@@ -245,7 +290,10 @@
         <div id="finalScore" class="score-num">0 / 20</div>
         <div id="finalMeta" style="font-size:0.9rem;margin-top:4px;"></div>
       </div>
-      <button id="newTestBtn" class="btn btn-block" style="margin-bottom:14px;">नया टेस्ट दें (नए 20 प्रश्न)</button>
+      <div class="nav-row" style="margin-bottom:14px;">
+        <button id="newTestBtn" class="btn">इसी मोड में नया टेस्ट दें</button>
+        <button id="changeModeBtn" class="btn btn-secondary">दिन / मोड बदलें</button>
+      </div>
       <h3 style="margin:8px 0;">प्रश्नों की समीक्षा (उत्तर कुंजी सहित)</h3>
       <div id="reviewWrap"></div>
     </div>

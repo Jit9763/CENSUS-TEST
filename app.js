@@ -9,8 +9,42 @@ const APP_CONFIG = {
 
 const LETTERS = ["A", "B", "C", "D"];
 
+// प्रशिक्षण समय-सारिणी (Day 1, Day 2, Day 3 व Overall) के अनुसार विषय मैपिंग
+const TEST_MODES = {
+  day1: {
+    label: "Day 1 (प्रथम दिवस)",
+    topics: [
+      "1. परिचय एवं जनगणना अधिनियम 1948",
+      "2. भवन, मकान, परिवार एवं ले-आउट मैप",
+      "3. AHL, स्व-गणना (SE) एवं PE मोबाइल ऐप",
+      "4. प्रश्न 1–13 (जनसांख्यिकी, धर्म, जाति, दिव्यांगता)"
+    ]
+  },
+  day2: {
+    label: "Day 2 (द्वितीय दिवस)",
+    topics: [
+      "5. प्रश्न 14–17 (भाषा, साक्षरता एवं शिक्षा)",
+      "6. प्रश्न 18–25 (आर्थिक गतिविधि एवं श्रमिक)",
+      "7. प्रश्न 26–40 (प्रवास, प्रजनन एवं दस्तावेज़)"
+    ]
+  },
+  day3: {
+    label: "Day 3 (तृतीय दिवस)",
+    topics: [
+      "2. भवन, मकान, परिवार एवं ले-आउट मैप",
+      "3. AHL, स्व-गणना (SE) एवं PE मोबाइल ऐप",
+      "8. बेघर गणना, पुनरीक्षण दौर एवं सुपरवाइजर"
+    ]
+  },
+  overall: {
+    label: "Overall (संपूर्ण टेस्ट)",
+    topics: null // सभी 8 विषय
+  }
+};
+
 let state = {
   attemptId: "",
+  testMode: "day1",
   user: { hlb: "", name: "", mobile: "" },
   questions: [],
   answers: {}, // index -> chosenOptionIndex (0..3)
@@ -47,12 +81,16 @@ function saveRecentIds(ids) {
   } catch {}
 }
 
-// Stratified random selection across all 8 manual topics
+// Stratified random selection across selected mode's topics (Day 1 / Day 2 / Day 3 / Overall)
 function pickStratified20Questions() {
   const all = window.CENSUS_QUESTIONS || [];
+  const modeCfg = TEST_MODES[state.testMode] || TEST_MODES.overall;
+  const allowedSet = modeCfg.topics ? new Set(modeCfg.topics) : null;
+  const modePool = allowedSet ? all.filter((q) => allowedSet.has(q.topic)) : all;
+
   const recent = getRecentIds();
   const byTopic = {};
-  for (const q of all) {
+  for (const q of modePool) {
     if (!byTopic[q.topic]) byTopic[q.topic] = [];
     byTopic[q.topic].push(q);
   }
@@ -60,23 +98,25 @@ function pickStratified20Questions() {
   const picked = [];
   const pickedIds = new Set();
 
-  // Pass 1: pick 2 questions per topic (16 Qs) preferring unseen questions
+  // Pick evenly across topics in the selected Day / Overall mode
+  const perTopic = Math.max(2, Math.floor(APP_CONFIG.QUESTIONS_PER_TEST / Math.max(1, topics.length)));
   for (const t of shuffle(topics)) {
     const poolUnseen = shuffle(byTopic[t].filter((q) => !recent.has(q.id)));
     const poolAll = shuffle(byTopic[t]);
-    const source = poolUnseen.length >= 2 ? poolUnseen : poolAll;
-    for (const q of source.slice(0, 2)) {
-      if (!pickedIds.has(q.id)) {
+    const source = poolUnseen.length >= perTopic ? poolUnseen : poolAll;
+    for (const q of source.slice(0, perTopic)) {
+      if (picked.length < APP_CONFIG.QUESTIONS_PER_TEST && !pickedIds.has(q.id)) {
         picked.push(q);
         pickedIds.add(q.id);
       }
     }
   }
 
-  // Pass 2: fill remaining 4 slots from random distinct topics/questions
-  const remainingPool = shuffle(all.filter((q) => !pickedIds.has(q.id) && !recent.has(q.id)));
-  const fallbackPool = shuffle(all.filter((q) => !pickedIds.has(q.id)));
-  const fillSource = remainingPool.length >= 4 ? remainingPool : fallbackPool;
+  // Fill any remaining slots up to 20 from modePool
+  const need = APP_CONFIG.QUESTIONS_PER_TEST - picked.length;
+  const remainingPool = shuffle(modePool.filter((q) => !pickedIds.has(q.id) && !recent.has(q.id)));
+  const fallbackPool = shuffle(modePool.filter((q) => !pickedIds.has(q.id)));
+  const fillSource = remainingPool.length >= need ? remainingPool : fallbackPool;
   for (const q of fillSource) {
     if (picked.length >= APP_CONFIG.QUESTIONS_PER_TEST) break;
     picked.push(q);
@@ -115,9 +155,11 @@ function sendToGoogleSheet(statusLabel, useBeacon = false) {
   const url = (APP_CONFIG.SHEET_WEBHOOK_URL || "").trim();
   const { answered, score, total } = computeStats();
   const elapsedSec = Math.max(1, Math.round((Date.now() - state.startTimeMs) / 1000));
+  const modeLabel = (TEST_MODES[state.testMode] || TEST_MODES.overall).label;
   const payload = {
     attemptId: state.attemptId,
-    status: statusLabel,
+    status: `${statusLabel} [${modeLabel}]`,
+    testMode: modeLabel,
     hlb: state.user.hlb,
     name: state.user.name,
     mobile: state.user.mobile,
@@ -214,7 +256,8 @@ function startQuiz() {
   state.startTimeMs = Date.now();
   state.submitted = false;
 
-  el("userBanner").textContent = `${state.user.name} (HLB: ${state.user.hlb})`;
+  const modeLabel = (TEST_MODES[state.testMode] || TEST_MODES.overall).label;
+  el("userBanner").textContent = `${state.user.name} (HLB: ${state.user.hlb}) | ${modeLabel}`;
   el("startScreen").classList.add("hidden");
   el("resultScreen").classList.add("hidden");
   el("quizScreen").classList.remove("hidden");
@@ -243,7 +286,8 @@ function submitQuiz() {
   el("quizScreen").classList.add("hidden");
   el("resultScreen").classList.remove("hidden");
   el("finalScore").textContent = `${score} / ${total} (${pct}%)`;
-  el("finalMeta").textContent = `नाम: ${state.user.name} | HLB: ${state.user.hlb} | हल किए: ${answered}/${total} | समय: ${formatTime(elapsedSec)}`;
+  const modeLabel = (TEST_MODES[state.testMode] || TEST_MODES.overall).label;
+  el("finalMeta").textContent = `${modeLabel} | नाम: ${state.user.name} | HLB: ${state.user.hlb} | हल किए: ${answered}/${total} | समय: ${formatTime(elapsedSec)}`;
 
   const rev = el("reviewWrap");
   rev.innerHTML = "";
@@ -298,7 +342,19 @@ el("submitBtn").onclick = () => {
   }
   submitQuiz();
 };
+document.querySelectorAll("#modeGrid .mode-card").forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll("#modeGrid .mode-card").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.testMode = btn.getAttribute("data-mode") || "day1";
+  };
+});
+
 el("newTestBtn").onclick = () => startQuiz();
+el("changeModeBtn").onclick = () => {
+  el("resultScreen").classList.add("hidden");
+  el("startScreen").classList.remove("hidden");
+};
 
 // Save partial/incomplete progress automatically if tab is closed or hidden
 window.addEventListener("beforeunload", () => {
