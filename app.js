@@ -3,7 +3,7 @@
 // =========================================================================
 const APP_CONFIG = {
   SHEET_WEBHOOK_URL: "https://script.google.com/macros/s/AKfycbywSISRZyeU9v8aJHWAame4eOQOqD3Y3I3t263QBgzlS43H1G0VF9iDXTUWK7AWDpd4/exec",
-  QUESTIONS_PER_TEST: 20,
+  QUESTIONS_PER_TEST: 25,
   RECENT_HISTORY_KEY: "bhinai_census_recent_qids_v1",
   PENDING_QUEUE_KEY: "bhinai_pending_sync_v1"
 };
