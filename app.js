@@ -176,6 +176,11 @@ function removePendingPayload(attemptId) {
 }
 
 function postWithRetry(url, payload, attempt = 0, onDone = null) {
+  // Never let a stale "In Progress" retry overwrite a completed/submitted attempt
+  if (payload.attemptId === state.attemptId && state.submitted && !String(payload.status || "").startsWith("पूर्ण")) {
+    removePendingPayload(payload.attemptId);
+    return;
+  }
   const body = JSON.stringify(payload);
   // Use simple CORS request (text/plain) so Google Apps Script returns readable JSON {ok: true}
   fetch(url, {
